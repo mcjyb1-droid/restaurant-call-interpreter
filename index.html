@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="식당예약 통역">
+<meta name="theme-color" content="#0b5d4e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b5d4e'/%3E%3Cpath d='M14 18h36v22H32l-10 9v-9h-8z' fill='%23fff'/%3E%3C/svg%3E">
+<title>일본 식당 전화예약 통역</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#eef2f1,#101514); --card:light-dark(#fff,#1a2220); --ink:light-dark(#14201d,#eef4f2);
+  --sub:light-dark(#56655f,#a0b0aa); --line:light-dark(#d5dedb,#2e3a37);
+  --main:#0b6b59; --mainsoft:light-dark(#e0f1ec,#173a33); --maintext:light-dark(#0b5d4e,#7fd8c2);
+  --pron:light-dark(#b8320a,#ff9c72); --red:#c9302c; --amber:#9a5b00; --ambersoft:light-dark(#fff2d9,#3d2d0e); --ambertext:light-dark(#7a4700,#ffce80);
+  --jp:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",Meiryo,sans-serif;
+}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"Apple SD Gothic Neo",Pretendard,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-tap-highlight-color:transparent;word-break:keep-all;overflow-wrap:anywhere}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;font-weight:700;touch-action:manipulation}
+:focus-visible{outline:3px solid #2e9c86;outline-offset:2px}
+header{background:#0b5d4e;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;position:sticky;top:0;z-index:5}
+.top{display:flex;align-items:center;gap:10px;max-width:760px;margin:0 auto}
+h1{font-size:18px;margin:0;flex:1;line-height:1.25}
+#st{font-size:14px;font-weight:700;padding:4px 10px;border-radius:20px;background:#084438;white-space:nowrap}
+#st.on{background:#c9302c}#st.pause{background:#8a5200}#st.think{background:#2456a8}
+.gear{background:#fff;color:#0b5d4e;padding:8px 12px;font-size:15px;white-space:nowrap}
+.lvl{height:4px;background:#084438;border-radius:2px;max-width:760px;margin:8px auto 0;overflow:hidden}
+.lvl i{display:block;height:100%;width:0;background:#7fe3cb}
+main{max-width:760px;margin:0 auto;padding:12px 12px calc(160px + env(safe-area-inset-bottom));display:grid;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);border-radius:20px;padding:4px 11px;font-size:14px;font-weight:600;background:var(--card);color:var(--ink)}
+.chip.ok{background:var(--mainsoft);border-color:var(--main);color:var(--maintext)}
+.chip.ok::before{content:"✓ "}
+.lab{font-size:14px;color:var(--sub);font-weight:700;margin:0 0 6px}
+.jaq{font-family:var(--jp);font-size:16px;color:var(--sub);margin-bottom:6px}
+.koq{font-size:24px;font-weight:800;line-height:1.35}
+.ans{border:1.5px solid var(--line);border-radius:14px;padding:10px 12px 12px;margin-top:10px;position:relative;background:var(--card)}
+.ans.best{border-color:var(--main);background:var(--mainsoft)}
+.ans .pr{font-size:25px;font-weight:800;color:var(--pron);line-height:1.4}
+.ans:not(.best) .pr{font-size:21px}
+.ans .ja{font-family:var(--jp);font-size:17px;margin-top:4px}
+.ans .ko{font-size:15px;color:var(--sub);margin-top:2px}
+.note{font-size:15px;color:var(--ambertext);background:var(--ambersoft);border-radius:8px;padding:5px 9px;margin-top:8px}
+.tag{font-size:14px;font-weight:700;color:var(--maintext);min-height:44px;display:flex;align-items:center;padding-right:100px}
+.spk{position:absolute;top:10px;right:10px;min-height:44px;background:var(--card);border:1px solid var(--line);font-size:14px;padding:4px 12px}
+.islive #cur{order:-1}
+.done{background:var(--mainsoft);color:var(--maintext);font-weight:700;border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.done.bad{background:var(--ambersoft);color:var(--ambertext)}
+.err{color:light-dark(#b3261e,#ff9d96);font-size:15px;white-space:pre-wrap;margin-top:8px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{padding:11px 14px;background:var(--main);color:#fff}
+.btn.g{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+details>summary{cursor:pointer;font-weight:700;padding:4px 0;min-height:32px}
+.q{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);padding:10px 12px;margin-top:8px;font-weight:400}
+.q b{display:block;font-size:16px}.q span{display:block;color:var(--pron);font-weight:700;font-size:16px}
+.h{border-top:1px solid var(--line);padding:9px 0;font-size:15px}
+.h .w{font-weight:700}.h .j{font-family:var(--jp);font-size:14px;color:var(--sub)}
+.h.me{color:var(--maintext)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));z-index:6}
+.bar>div{max-width:760px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bar button{min-height:50px;font-size:16px;padding:8px}
+#bStart{grid-column:1/-1;background:var(--main);color:#fff;font-size:19px}
+#bStart.stop{background:var(--red)}
+.live #bStart{grid-column:auto;font-size:16px}
+.bar:not(.live) .lv{display:none}
+#bNow{background:#2456a8;color:#fff}#bPause{background:var(--ambersoft);color:var(--ambertext)}#bWait{background:var(--mainsoft);color:var(--maintext)}
+#bPause.on{background:#8a5200;color:#fff}
+dialog{border:0;border-radius:18px;padding:0;width:min(640px,calc(100vw - 16px));max-height:calc(100dvh - 24px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+.in{padding:16px 16px 0}
+h2{margin:0 0 4px;font-size:20px}h3{font-size:16px;margin:20px 0 0;color:var(--maintext)}
+label.f{display:block;font-size:15px;font-weight:700;margin:12px 0 4px}
+input,select,textarea{font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px;width:100%;background:var(--bg);min-height:46px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg{display:flex;gap:6px}
+.seg label{flex:1;position:relative}
+.seg input{position:absolute;opacity:0;inset:0;width:100%;height:100%;min-height:0;cursor:pointer}
+.seg span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;font-weight:600;font-size:15px}
+.seg input:checked+span{background:var(--main);border-color:var(--main);color:#fff}
+.seg input:focus-visible+span{outline:3px solid #2e9c86;outline-offset:2px}
+.hint{font-size:14px;color:var(--sub);margin-top:4px}
+.foot{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line);margin:16px -16px 0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:flex-end}
+footer{text-align:center;color:var(--sub);font-size:14px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:no-preference){#st.on{animation:p 1.6s infinite}@keyframes p{50%{opacity:.7}}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>식당 전화예약 통역</h1>
+    <span id="st" role="status">대기 중</span>
+    <button class="gear" id="bSet">설정</button>
+  </div>
+  <div class="lvl" aria-hidden="true"><i id="lvl"></i></div>
+</header>
+
+<main>
+  <section class="card">
+    <p class="lab" id="plLab">예약 내용</p>
+    <div class="chips" id="chips"></div>
+  </section>
+
+  <section class="card" id="cur" aria-live="polite"></section>
+
+  <details class="card" id="dQuick">
+    <summary>바로 쓰는 말 (누르면 크게 표시)</summary>
+    <div id="quick"></div>
+  </details>
+
+  <details class="card" id="dMy">
+    <summary>하고 싶은 말 직접 쓰기</summary>
+    <form class="row" id="fMy" style="margin-top:8px;flex-wrap:nowrap">
+      <input id="myKo" aria-label="한국어로 하고 싶은 말" placeholder="예: 창가 자리로 될까요?">
+      <button class="btn" style="white-space:nowrap">일본어로</button>
+    </form>
+    <div id="myOut"></div>
+  </details>
+
+  <details class="card" id="dPrac">
+    <summary>통화 전 연습하기</summary>
+    <p class="hint">식당 직원이 자주 하는 질문을 일본어로 들려주고, 실제 통화처럼 번역과 답변을 만듭니다.</p>
+    <button class="btn" id="bPrac">직원 질문 듣기</button>
+  </details>
+
+  <section class="card">
+    <div class="row" style="justify-content:space-between">
+      <p class="lab" style="margin:0">통화 기록</p>
+      <div class="row"><button class="btn g" id="bSum">결과 정리</button><button class="btn g" id="bClear">새 통화</button></div>
+    </div>
+    <div id="sum"></div>
+    <div id="hist"></div>
+  </section>
+  <footer>Code &amp; Design by 전영배 (mcjyb@cne.go.kr)</footer>
+</main>
+
+<div class="bar" id="bar"><div>
+  <button id="bStart">통화 듣기 시작</button>
+  <button id="bNow" class="lv">지금 번역</button>
+  <button id="bPause" class="lv">내가 말하는 중</button>
+  <button id="bWait" class="lv">“잠시만요”</button>
+</div></div>
+
+<dialog id="dlg" aria-labelledby="dt"><div class="in">
+  <h2 id="dt">설정</h2>
+  <h3>예약 내용</h3>
+  <label class="f" for="sDate">방문 예정일</label>
+  <input type="date" id="sDate">
+  <div class="g2">
+    <div><label class="f" for="sHour">시</label><select id="sHour"></select></div>
+    <div><label class="f" for="sMin">분</label><select id="sMin"></select></div>
+  </div>
+  <label class="f" for="sAlt">그 시간이 안 되면 가능한 시간</label>
+  <input id="sAlt" placeholder="예: 오후 5시~7시 30분 사이, 안 되면 다음 날">
+  <div class="hint">비워 두면 다른 시간을 제안받았을 때 수락/거절 답변을 모두 보여줍니다.</div>
+  <div class="g3">
+    <div><label class="f" for="sTotal">총 인원</label><input type="number" inputmode="numeric" id="sTotal" min="1" max="60"></div>
+    <div><label class="f" for="sMale">남자</label><input type="number" inputmode="numeric" id="sMale" min="0" max="60"></div>
+    <div><label class="f" for="sFemale">여자</label><input type="number" inputmode="numeric" id="sFemale" min="0" max="60"></div>
+  </div>
+  <label class="f">흡연</label>
+  <div class="seg" id="sSmoke">
+    <label><input type="radio" name="smoke" value="no"><span>금연석</span></label>
+    <label><input type="radio" name="smoke" value="yes"><span>흡연석</span></label>
+    <label><input type="radio" name="smoke" value="any"><span>상관없음</span></label>
+  </div>
+  <label class="f">메뉴</label>
+  <div class="seg" id="sMenuMode">
+    <label><input type="radio" name="menu" value="later"><span>방문 후 결정</span></label>
+    <label><input type="radio" name="menu" value="pre"><span>미리 선택</span></label>
+  </div>
+  <div id="menuBox"><label class="f" for="sMenu">미리 주문할 메뉴</label>
+  <textarea id="sMenu" rows="2" placeholder="예: 흑돼지 샤브샤브 코스 6인분"></textarea></div>
+
+  <h3>예약자 정보</h3>
+  <div class="hint">식당에서 거의 항상 이름과 연락처를 묻습니다.</div>
+  <div class="g2">
+    <div><label class="f" for="sName">이름 (한글)</label><input id="sName" autocomplete="off" placeholder="홍길동"></div>
+    <div><label class="f" for="sKana">가타카나</label><input id="sKana" autocomplete="off" placeholder="저장 시 자동"></div>
+  </div>
+  <label class="f" for="sTel">연락 가능한 전화번호</label>
+  <input id="sTel" type="tel" autocomplete="off" placeholder="+82-10-0000-0000 또는 호텔 번호">
+  <label class="f" for="sReq">요청·참고 사항</label>
+  <textarea id="sReq" rows="2" placeholder="예: 테이블석 희망, 새우 알레르기 1명, 숙소는 ○○호텔, 렌터카로 방문"></textarea>
+
+  <h3>통역 엔진</h3>
+  <label class="f" for="sKey">Gemini API 키</label>
+  <input id="sKey" type="password" autocomplete="off" placeholder="Google AI Studio에서 발급한 키">
+  <div class="hint" id="keyHint">이 브라우저에만 저장되고 Google API 외에는 보내지 않습니다.</div>
+  <label class="f" for="sModel">모델</label>
+  <select id="sModel"></select>
+  <div class="row" style="margin-top:8px"><button class="btn g" id="bTest" type="button">키·속도 확인</button><span id="testOut" class="hint" role="status"></span></div>
+  <div class="g2">
+    <div><label class="f" for="sGap">말 끝 판단</label><select id="sGap"><option value="0.7">빠르게 0.7초</option><option value="1">보통 1초</option><option value="1.5">느긋하게 1.5초</option></select></div>
+    <div><label class="f" for="sSens">마이크 감도</label><select id="sSens"><option value="lo">둔감 (시끄러운 곳)</option><option value="mid">보통</option><option value="hi">예민 (소리 작을 때)</option></select></div>
+  </div>
+  <div id="setErr" class="err" role="alert"></div>
+  <div class="foot"><button class="btn g" id="bCancel" type="button">닫기</button><button class="btn" id="bSave" type="button">저장</button></div>
+</div></dialog>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const API = 'https://generativelanguage.googleapis.com/v1beta';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls = {
+  get(k){ try{ return localStorage.getItem(k) }catch(_){ return null } },
+  set(k, v){ try{ localStorage.setItem(k, v) }catch(_){} }
+};
+
+/* ---------- 설정 ---------- */
+function ymd(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}` }
+const tomorrow = () => { const d = new Date(); d.setDate(d.getDate()+1); return ymd(d) };
+const DEF = { key:'', model:'gemini-3.8-flash', gap:1, sens:'mid', date:'', hour:18, min:0, alt:'', total:6, male:3, female:3,
+  smoke:'no', menuMode:'later', menu:'', name:'', kana:'', tel:'', req:'', pre:null };
+let S = {...DEF};
+try{ S = {...DEF, ...JSON.parse(ls.get('rc_settings') || '{}')} }catch(_){}
+if(!S.date || S.date < ymd(new Date())) S.date = tomorrow();
+const save = () => ls.set('rc_settings', JSON.stringify(S));
+// 같은 주소(github.io)에서 쓰던 내 다른 앱의 키가 있으면 가져옴
+function borrowedKey(){
+  for(const k of ['oc_key','lt.key','gw-trip-apikey','tl-gemini-key']){
+    let v = ls.get(k); if(!v) continue;
+    try{ const p = JSON.parse(v); if(typeof p === 'string') v = p }catch(_){}
+    if(/^[\w.\-]{20,}$/.test(v)) return v;
+  }
+  return '';
+}
+
+/* ---------- 일본어 숫자 읽기 (한글 발음) ---------- */
+const N1 = ['','이치','니','산','욘','고','로쿠','나나','하치','큐ー'];
+const tens = n => n < 10 ? '' : (n < 20 ? '' : ['','','니','산','욘','고','로쿠'][Math.floor(n/10)]) + '쥬ー';
+const MON = ['','이치가츠','니가츠','산가츠','시가츠','고가츠','로쿠가츠','시치가츠','하치가츠','쿠가츠','쥬ー가츠','쥬ー이치가츠','쥬ー니가츠'];
+const DAY1 = ['','츠이타치','후츠카','밋카','욧카','이츠카','무이카','나노카','요ー카','코코노카','토ー카'];
+const WDJ = ['日','月','火','水','木','金','土'], WDK = ['일','월','화','수','목','금','토'];
+const WDP = ['니치','게츠','카','스이','모쿠','킹','도'];
+const HR = ['레ー','이치','니','산','요','고','로쿠','시치','하치','쿠','쥬ー','쥬ー이치','쥬ー니'];
+function dayP(d){
+  if(d <= 10) return DAY1[d]; if(d === 20) return '하츠카';
+  if(d % 10 === 4) return tens(d) + '욧카';
+  return tens(d) + ['','이치','니','산','','고','로쿠','시치','하치','쿠'][d%10] + '니치';
+}
+function peopleP(n){
+  if(n === 1) return '히토리'; if(n === 2) return '후타리';
+  return tens(n) + (n % 10 === 4 ? '요' : N1[n%10]) + '닌';
+}
+function minP(m){
+  if(!m) return ''; if(m === 30) return '한';
+  if(m % 10 === 0) return ({10:'쥿',20:'니쥿',40:'욘쥿',50:'고쥿'})[m] + '푼';
+  return tens(m) + '고훈';
+}
+function timeT(h, m){
+  const mj = m ? (m === 30 ? '半' : m + '分') : '', mk = m ? ' ' + m + '분' : '';
+  if(h === 12) return {ja:`お昼の12時${mj}`, pr:`오히루노 쥬ー니지${m?' '+minP(m):''}`, ko:`낮 12시${mk}`};
+  const pm = h > 12, x = h % 12;
+  return {ja:`${pm?'午後':'午前'}${x}時${mj}`, pr:`${pm?'고고':'고젠'} ${HR[x]}지${m?' '+minP(m):''}`, ko:`${pm?'오후':'오전'} ${x}시${mk}`};
+}
+function dateT(){
+  const [y,m,d] = S.date.split('-').map(Number), w = new Date(y, m-1, d).getDay();
+  return {ja:`${m}月${d}日、${WDJ[w]}曜日`, pr:`${MON[m]} ${dayP(d)}, ${WDP[w]}요ー비`, ko:`${m}월 ${d}일(${WDK[w]})`};
+}
+function telP(t){
+  const D = {0:'제로',1:'이치',2:'니',3:'산',4:'욘',5:'고',6:'로쿠',7:'나나',8:'하치',9:'큐ー','+':'푸라스'};
+  return t.trim().replace(/[\s()-]+/g,'-').split('-').filter(Boolean).map(g => [...g].map(c => D[c] || '').join(' ')).join(', ');
+}
+
+/* ---------- 설정에서 만드는 문장 ---------- */
+function phrases(){
+  const d = dateT(), t = timeT(S.hour, S.min), p = {};
+  p.hello = {ko:'여보세요. 한국인 여행객입니다. 천천히 말씀해 주시겠어요?', ja:'もしもし、韓国の旅行者です。ゆっくり話していただけますか。', pron:'모시모시, 캉코쿠노 료코ー샤데스. 윳쿠리 하나시테 이타다케마스카?'};
+  p.ask = {ko:`${d.ko} ${t.ko}에 ${S.total}명 예약할 수 있을까요?`, ja:`${d.ja}の${t.ja}に、${S.total}人で予約できますか。`, pron:`${d.pr}노 ${t.pr}니, ${peopleP(S.total)}데 요야쿠 데키마스카?`};
+  if(S.male || S.female){
+    const g = [], gp = [], gk = [];
+    if(S.male){ g.push(`男性${S.male}人`); gp.push(`단세ー ${peopleP(S.male)}`); gk.push(`남자 ${S.male}명`) }
+    if(S.female){ g.push(`女性${S.female}人`); gp.push(`죠세ー ${peopleP(S.female)}`); gk.push(`여자 ${S.female}명`) }
+    p.gender = {ko:`${gk.join(', ')}입니다.`, ja:`${g.join('、')}です。`, pron:`${gp.join(', ')}데스.`};
+  }
+  p.smoke = {no:{ko:'금연석으로 부탁합니다.', ja:'禁煙席をお願いします。', pron:'킹엔세키오 오네가이시마스.'},
+    yes:{ko:'흡연석으로 부탁합니다.', ja:'喫煙席をお願いします。', pron:'키츠엔세키오 오네가이시마스.'},
+    any:{ko:'금연석이든 흡연석이든 괜찮습니다.', ja:'禁煙席でも喫煙席でも大丈夫です。', pron:'킹엔세키데모 키츠엔세키데모 다이죠ー부데스.'}}[S.smoke];
+  if(S.menuMode === 'later') p.menu = {ko:'메뉴는 당일 가게에서 정하고 싶습니다.', ja:'メニューは当日、お店で決めたいです。', pron:'메뉴ー와 토ー지츠, 오미세데 키메타이데스.'};
+  else if(S.pre?.menu?.ja) p.menu = S.pre.menu;
+  if(S.kana) p.name = {ko:`이름은 ${S.name || S.kana}입니다.`, ja:`名前は${S.kana}です。`, pron:`나마에와 ${S.pre?.namePron || S.name || S.kana}데스.`};
+  if(S.tel) p.tel = {ko:`전화번호는 ${S.tel}입니다.`, ja:`電話番号は${S.tel}です。`, pron:`뎅와방고ー와 ${telP(S.tel)}데스.`};
+  if(S.pre?.req?.ja) p.req = S.pre.req;
+  p.check = {ko:`${d.ko} ${t.ko}, ${S.total}명으로 예약된 것 맞지요?`, ja:`${d.ja}の${t.ja}、${S.total}人で予約、お間違いないでしょうか。`, pron:`${d.pr}노 ${t.pr}, ${peopleP(S.total)}데 요야쿠, 오마치가이 나이데쇼ー카?`};
+  return p;
+}
+const FIX = [
+  {ko:'네, 부탁드립니다.', ja:'はい、お願いします。', pron:'하이, 오네가이시마스.'},
+  {ko:'네, 그렇습니다.', ja:'はい、そうです。', pron:'하이, 소ー데스.'},
+  {ko:'아니요, 아닙니다.', ja:'いいえ、違います。', pron:'이ー에, 치가이마스.'},
+  {ko:'네, 알겠습니다.', ja:'はい、わかりました。', pron:'하이, 와카리마시타.'},
+  {ko:'죄송하지만 한 번 더 천천히 말씀해 주세요.', ja:'すみません、もう一度ゆっくりお願いします。', pron:'스미마센, 모ー 이치도 윳쿠리 오네가이시마스.'},
+  {ko:'몇 시라면 가능합니까?', ja:'何時なら空いていますか。', pron:'난지나라 아이테 이마스카?'},
+  {ko:'괜찮습니다. 다음에 다시 하겠습니다.', ja:'わかりました。また今度にします。', pron:'와카리마시타. 마타 콘도니 시마스.'},
+  {ko:'주차장이 있습니까?', ja:'駐車場はありますか。', pron:'츄ー샤죠ー와 아리마스카?'},
+  {ko:'신용카드를 쓸 수 있습니까?', ja:'クレジットカードは使えますか。', pron:'쿠레짓토 카ー도와 츠카에마스카?'},
+  {ko:'감사합니다. 잘 부탁드립니다.', ja:'ありがとうございます。よろしくお願いします。', pron:'아리가토ー 고자이마스. 요로시쿠 오네가이시마스.'},
+];
+const WAIT = {ko:'잠시만 기다려 주세요.', ja:'少々お待ちください。', pron:'쇼ー쇼ー 오마치 쿠다사이.'};
+let quickList = [];
+
+/* ---------- 화면 ---------- */
+let confirmed = new Set(), result = '', hist = [], lastAns = [];
+function chips(){
+  const d = dateT(), t = timeT(S.hour, S.min);
+  const g = [S.male ? '남 '+S.male : '', S.female ? '여 '+S.female : ''].filter(Boolean).join(' · ');
+  const C = [['date',d.ko],['time',t.ko],['people',`${S.total}명${g?` (${g})`:''}`],
+    ['smoking',{no:'금연석',yes:'흡연석',any:'흡연 무관'}[S.smoke]],['menu',S.menuMode==='later'?'메뉴는 방문 후':'메뉴 미리 선택'],
+    ['name',S.name || S.kana || '이름 미입력'],['phone',S.tel || '전화번호 미입력']];
+  $('#chips').innerHTML = C.map(([k,v]) => `<span class="chip ${confirmed.has(k)?'ok':''}">${esc(v)}</span>`).join('');
+  $('#plLab').textContent = confirmed.size ? '예약 내용 (✓ 직원이 확인한 항목)' : '예약 내용';
+}
+function ansHTML(a, i, tag){
+  return `<div class="ans ${i===0?'best':''}"><div class="b">
+    <div class="tag">${esc(tag || (i===0 ? '이렇게 말하세요' : '다른 답'))}</div>
+    <div class="pr">${esc(a.pron)}</div><div class="ja" lang="ja">${esc(a.ja)}</div><div class="ko">${esc(a.ko)}</div>
+    ${a.note ? `<div class="note">${esc(a.note)}</div>` : ''}</div>
+    <button class="spk" data-ja="${esc(a.ja)}" aria-label="일본어로 소리 내기">소리 내기</button></div>`;
+}
+function showOpening(){
+  const p = phrases(); lastAns = [p.hello, p.ask];
+  $('#cur').innerHTML = `<p class="lab">전화가 연결되면</p>${ansHTML(p.hello,0,'1. 먼저 인사')}${ansHTML(p.ask,0,'2. 이어서 예약 요청')}
+    <div class="hint" style="margin-top:10px">1번 전화기를 스피커폰으로 켜고 이 전화기를 바로 옆에 두세요. 아래 ‘통화 듣기 시작’을 누른 뒤 전화를 거세요.</div>`;
+}
+function showCard(r, live){
+  if(M.on && scrollY > 0) scrollTo(0,0);
+  lastAns = r.answers || [];
+  let top = '';
+  if(result === 'confirmed') top = '<div class="done">예약이 된 것으로 들립니다. 끊기 전에 날짜·시간을 한 번 더 확인하세요.</div>';
+  else if(result === 'full') top = '<div class="done bad">그 시간은 예약이 어렵다고 합니다.</div>';
+  $('#cur').innerHTML = `${top}${r.ja || r.ko ? `<p class="lab">식당 직원</p><div class="jaq" lang="ja">${esc(r.ja)}</div><div class="koq">${esc(r.ko)}</div>` : ''}
+    ${lastAns.map((a,i) => ansHTML(a,i)).join('')}${live && !lastAns.length ? '<div class="hint" style="margin-top:10px">답변 만드는 중…</div>' : ''}`;
+}
+function renderQuick(){
+  const p = phrases();
+  quickList = [p.hello,p.ask,p.gender,p.smoke,p.menu,p.name,p.tel,p.req,p.check,...FIX].filter(Boolean);
+  $('#quick').innerHTML = quickList.map((q,i) => `<button class="q" data-i="${i}"><b>${esc(q.ko)}</b><span>${esc(q.pron)}</span></button>`).join('');
+}
+function showPhrase(q){ lastAns = [q]; $('#cur').innerHTML = ansHTML(q,0); scrollTo({top:0,behavior:'smooth'}) }
+$('#quick').onclick = e => { const b = e.target.closest('.q'); if(b) showPhrase(quickList[+b.dataset.i]) };
+$('#bWait').onclick = () => { $('#cur').insertAdjacentHTML('afterbegin', `<div class="tmpw">${ansHTML(WAIT,0)}</div>`); document.querySelectorAll('.tmpw').forEach((x,i)=>{ if(i) x.remove() }); scrollTo({top:0,behavior:'smooth'}) };
+function renderHist(){
+  $('#hist').innerHTML = hist.length ? hist.slice().reverse().map(h => `<div class="h ${h.who}"><span class="w">${h.who==='me'?'나':'직원'}</span> ${esc(h.ko)}<div class="j" lang="ja">${esc(h.ja)}</div></div>`).join('') : '<p class="hint">아직 기록이 없습니다.</p>';
+}
+function renderAll(){ chips(); renderQuick(); renderHist() }
+let stBase = ['대기 중',''];
+function status(t, c, base){ if(base) stBase = [t,c]; $('#st').textContent = t; $('#st').className = c || '' }
+const statusBack = () => status(...stBase);
+function showErr(m){ $('#cur').querySelectorAll('.err').forEach(x=>x.remove()); $('#cur').insertAdjacentHTML('afterbegin', `<div class="err" role="alert">${esc(m)}</div>`) }
+
+/* ---------- 일본어 소리 내기 ---------- */
+let voice = null, ttsBusy = false, ttsTimer = 0;
+const pickVoice = () => { const v = speechSynthesis.getVoices().filter(v => /^ja/i.test(v.lang)); voice = v.find(x => /Kyoko|O-ren|Google|Nanami/i.test(x.name)) || v[0] || null };
+if('speechSynthesis' in window){ pickVoice(); speechSynthesis.onvoiceschanged = pickVoice }
+function speak(text, after){
+  const fin = () => { if(!ttsBusy) return; ttsBusy = false; clearTimeout(ttsTimer); vadReset(); after && after() };
+  if(!('speechSynthesis' in window)){ after && after(); return }
+  speechSynthesis.cancel(); ttsBusy = true; vadReset();
+  const u = new SpeechSynthesisUtterance(text); u.lang = 'ja-JP'; u.rate = .92; if(voice) u.voice = voice;
+  u.onend = u.onerror = () => setTimeout(fin, 250);
+  clearTimeout(ttsTimer); ttsTimer = setTimeout(fin, 3000 + text.length*350);
+  speechSynthesis.speak(u);
+}
+document.addEventListener('click', e => { const b = e.target.closest('.spk'); if(b) speak(b.dataset.ja) });
+
+/* ---------- Gemini ---------- */
+function bookingText(){
+  const d = dateT(), t = timeT(S.hour, S.min);
+  return `- 희망 일시: ${S.date} ${d.ko} ${t.ko} (${d.ja} ${t.ja})
+- 시간이 안 될 때 허용 범위: ${S.alt || '(미정 — 손님이 그때 고름)'}
+- 인원: 총 ${S.total}명 (남자 ${S.male}명, 여자 ${S.female}명)
+- 흡연: ${{no:'금연석 희망',yes:'흡연석 희망',any:'금연·흡연 상관없음'}[S.smoke]}
+- 메뉴: ${S.menuMode==='later' ? '사전 주문 없이 방문 후 가게에서 결정' : '미리 선택 — ' + (S.menu || '(내용 미입력)')}
+- 예약자 이름: ${S.name || '(미입력)'}${S.kana ? ' / ' + S.kana : ''}
+- 연락처: ${S.tel || '(미입력)'}
+- 요청·참고: ${S.req || '(없음)'}
+- 오늘 날짜: ${ymd(new Date())}`;
+}
+const PRON = `한글 발음 규칙: 한국 사람이 그대로 소리 내 읽게 적는다. 장음은 'ー'(쇼ー쇼ー), 촉음은 받침 ㅅ(킷테), つ=츠, 조사 は=와, を=오, へ=에. 숫자·날짜·시간도 실제 읽는 법대로 한글로 적는다(20日=하츠카, 6人=로쿠닌, 7時=시치지, 4人=요닌). 끊어 읽는 곳에서 띄어 쓴다.`;
+const SYS = () => `당신은 일본 식당에 전화로 예약하는 한국인 손님을 옆에서 돕는 실시간 통역사다. 손님은 일본어를 거의 못 하고, 화면에 나온 한글 발음을 소리 내 읽어 대답한다. 속도가 중요하니 간결하게 쓴다.
+
+[예약 정보 — 사실의 유일한 근거]
+${bookingText()}
+
+[입력] 스피커폰 소리를 다른 전화기 마이크로 녹음한 짧은 오디오(또는 텍스트)와 지금까지의 대화. 전화 음질이라 잡음과 끊김이 있으니 식당 예약 문맥으로 실제 말을 추정한다. 다만 알아들을 수 없는 날짜·시각·금액을 지어내지 않는다.
+
+[누가 말했는지]
+- staff: 식당 직원의 말(자동응답 안내 포함). 손님 말과 직원 말이 함께 들리면 직원의 말만 다룬다.
+- me: 손님이 화면의 일본어 답변을 읽은 소리. 한국인 억양이고 [방금 화면에 띄운 답변]과 내용이 비슷하다.
+- noise: 호출음, 음악, 잡음, 일행끼리의 한국어 대화.
+
+[답변 규칙]
+1. staff일 때 손님이 말할 일본어 답변을 1~3개 낸다. 첫 번째가 가장 추천하는 답이다. 짧고 쉬운 です・ます체 1문장(길어도 2문장).
+2. 예약 정보에 있는 사실만 말한다. 정보에 없거나 미입력인 것은 지어내지 말고, 고를 수 있는 답을 각각 내고 주의에 무엇을 골라야 하는지 적는다. 이름이나 전화번호가 미입력이면 직접 말하라고 주의에 적는다.
+3. 직원이 다른 시간·다른 날짜를 제안하면 허용 범위 안일 때만 수락을 첫 번째로 낸다. 범위가 미정이거나 벗어나면 수락과 거절을 모두 내고 주의에 무엇이 달라지는지 적는다.
+4. 코스 필수, 추가 요금, 선결제, 취소 수수료, 좌석 시간 제한처럼 손님에게 부담이 되는 조건은 번역에 빠짐없이 넣고, 동의하는 답에는 주의를 단다. 카드번호를 불러 달라는 요청에는 번호를 만들지 말고 다른 방법이 있는지 묻는 답을 낸다.
+5. 직원이 예약 내용을 복창하면 예약 정보와 비교한다. 다르면 바로잡는 답을 첫 번째로 낸다.
+6. 직원이 잠시 기다리라고 하면 짧게 はい、わかりました로 답한다. 알아듣지 못했으면 다시 말해 달라는 답을 낸다.
+7. ${PRON}
+
+[출력] 아래 형식의 줄만, 이 순서로 쓴다. 다른 말·마크다운 금지. 구분자는 | 이다.
+WHO|staff 또는 me 또는 noise
+JA|들은 일본어 (직원 말을 정리한 것, me면 손님이 말한 것)
+KO|자연스러운 한국어 번역
+A|일본어 답변|한글 발음|한국어 뜻|주의(없으면 비움)
+OK|지금까지 직원이 확인했거나 받아들인 항목을 쉼표로: date,time,people,name,phone,smoking,menu (없으면 비움)
+RES|confirmed(직원이 예약 완료를 분명히 말함) 또는 full(원하는 시간 불가) 또는 none
+WHO가 me면 A줄 없이, noise면 WHO줄만 쓴다.`;
+
+const levelOK = {};  // 모델별로 통한 생각 수준
+const LEVELS = m => /2\.5/.test(m) ? [{thinkingBudget:0}, null] : /3\.8/.test(m) ? [{thinkingLevel:'low'}, null] : [{thinkingLevel:'minimal'}, {thinkingLevel:'low'}, null];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function request(model, system, parts, signal, stream){
+  const lv = levelOK[model] !== undefined ? [levelOK[model]] : LEVELS(model);
+  let last;
+  for(const t of lv){
+    const body = {systemInstruction:{parts:[{text:system}]}, contents:[{role:'user',parts}], generationConfig: t ? {thinkingConfig:t} : {}};
+    last = await fetch(`${API}/models/${encodeURIComponent(model)}:${stream?'streamGenerateContent?alt=sse':'generateContent'}`,
+      {method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':S.key}, body:JSON.stringify(body), signal});
+    if(last.ok){ levelOK[model] = t; return last }
+    if(last.status !== 400) return last;
+  }
+  return last;
+}
+async function errText(res){
+  let m = ''; try{ m = (await res.json()).error?.message || '' }catch(_){}
+  if(res.status === 400 && /key/i.test(m) || res.status === 401 || res.status === 403) return 'Gemini API 키를 확인하세요. 설정에서 다시 입력할 수 있습니다.';
+  if(res.status === 429) return 'Gemini 사용 한도에 걸렸습니다. 잠시 뒤 다시 시도하거나 설정에서 다른 모델을 고르세요.';
+  if(res.status === 404) return '선택한 모델을 쓸 수 없습니다. 설정에서 다른 모델을 고르세요.';
+  return `Gemini 오류 ${res.status}: ${m.slice(0,160)}`;
+}
+// onText가 있으면 받는 대로 넘겨줌
+async function gemini(system, parts, {signal, onText} = {}){
+  if(!S.key) throw new Error('설정에서 Gemini API 키를 먼저 입력하세요.');
+  let res = await request(S.model, system, parts, signal, !!onText);
+  if([404,429,500,503].includes(res.status)){
+    const alt = S.model === 'gemini-3.5-flash-lite' ? 'gemini-3.6-flash' : 'gemini-3.5-flash-lite';
+    const r2 = await request(alt, system, parts, signal, !!onText);
+    if(r2.ok) res = r2;
+  }
+  if(!res.ok) throw new Error(await errText(res));
+  const pick = d => (d.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
+  if(!onText) return pick(await res.json());
+  const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '', out = '';
+  const eat = line => { if(!line.startsWith('data:')) return; try{ const t = pick(JSON.parse(line.slice(5))); if(t){ out += t; onText(out) } }catch(_){} };
+  for(;;){
+    const {done, value} = await rd.read();
+    if(value) buf += dec.decode(value, {stream:true});
+    let i; while((i = buf.indexOf('\n')) >= 0){ eat(buf.slice(0,i).trim()); buf = buf.slice(i+1) }
+    if(done){ eat(buf.trim()); return out }
+  }
+}
+function parse(txt, final){
+  const lines = txt.split('\n'); if(!final) lines.pop();   // 아직 덜 온 줄은 제외
+  const r = {who:'', ja:'', ko:'', answers:[], ok:[], res:''};
+  for(const raw of lines){
+    const p = raw.trim().split('|').map(x => x.trim()), v = p.slice(1).join('|');
+    switch(p[0]){
+      case 'WHO': r.who = /me/.test(v) ? 'me' : /noise/.test(v) ? 'noise' : 'staff'; break;
+      case 'JA': r.ja = v; break;
+      case 'KO': r.ko = v; break;
+      case 'A': if(p[1] && p[2]) r.answers.push({ja:p[1], pron:p[2], ko:p[3]||'', note:/^(없음|-)?$/.test(p[4]||'') ? '' : p[4]}); break;
+      case 'OK': r.ok = v.split(',').map(x => x.trim()).filter(x => /^(date|time|people|name|phone|smoking|menu)$/.test(x)); break;
+      case 'RES': r.res = /confirmed/.test(v) ? 'confirmed' : /full/.test(v) ? 'full' : ''; break;
+    }
+  }
+  return r;
+}
+
+/* ---------- 들은 말 처리 ---------- */
+let job = null;   // 진행 중인 요청 {ctl, pcm}
+function cancelJob(){ if(job){ job.ctl.abort(); job = null } }
+async function handle(input){     // input: {pcm:Int16Array} 또는 {text}
+  if(job){
+    // 답이 나오기 전에 말이 이어지면 앞 소리와 합쳐 다시 보냄
+    if(job.pcm && input.pcm && job.pcm.length + input.pcm.length < 16000*25){
+      const m = new Int16Array(job.pcm.length + input.pcm.length); m.set(job.pcm); m.set(input.pcm, job.pcm.length); input = {pcm:m};
+    }
+    cancelJob();
+  }
+  const me = job = {ctl:new AbortController(), pcm:input.pcm};
+  const t0 = performance.now(), killer = setTimeout(() => { me.late = true; me.ctl.abort() }, 20000);
+  status('번역 중…','think');
+  const shown = lastAns;
+  const talk = hist.slice(-12).map(h => `${h.who==='me'?'손님':'직원'}: ${h.ja} (${h.ko})`).join('\n') || '(통화 시작)';
+  const parts = [{text:`[지금까지의 대화]\n${talk}\n\n[방금 화면에 띄운 답변]\n${shown.map(a=>a.ja).join('\n') || '(없음)'}\n\n[새로 들린 말]${input.text ? '\n' + input.text : ' 첨부 오디오'}`}];
+  if(input.pcm) parts.push({inlineData:{mimeType:'audio/wav', data:wavB64(input.pcm)}});
+  const show = r => { if(job === me && r.who === 'staff' && r.ko) showCard(r, true) };
+  try{
+    let n = 0;
+    const txt = await gemini(SYS(), parts, {signal:me.ctl.signal, onText:t => { const r = parse(t); const k = (r.ko?1:0) + r.answers.length; if(k !== n){ n = k; show(r) } }});
+    if(job !== me) return;
+    const r = parse(txt, true);
+    if(r.who === 'noise') return;
+    if(!r.who || !(r.ja || r.ko)) throw new Error('번역 결과를 읽지 못했습니다. 다시 말해 달라고 부탁해 보세요.');
+    hist.push({who:r.who, ja:r.ja, ko:r.ko});
+    r.ok.forEach(x => confirmed.add(x)); chips(); renderHist();
+    if(r.who === 'staff'){
+      if(r.res) result = r.res;
+      if(!r.answers.length) r.answers = [FIX[3], FIX[4]];
+      showCard(r);
+      $('#cur').insertAdjacentHTML('beforeend', `<div class="hint" style="margin-top:8px">${((performance.now()-t0)/1000).toFixed(1)}초 걸림</div>`);
+    }
+  }catch(e){
+    if(job !== me) return;
+    if(e.name === 'AbortError' && !me.late) return;
+    const m = me.late ? '응답이 너무 늦어 멈췄습니다. 인터넷 연결을 확인하세요.' : e instanceof TypeError ? '인터넷에 연결되지 않았습니다.' : e.message;
+    $('#cur').querySelectorAll('.tmpw').forEach(x => x.remove());
+    $('#cur').insertAdjacentHTML('afterbegin', `<div class="tmpw">${ansHTML(FIX[4],0)}</div>`); showErr(m);
+  }finally{
+    clearTimeout(killer); if(job === me){ job = null; statusBack() }
+  }
+}
+function wavB64(pcm){
+  const b = new ArrayBuffer(44 + pcm.length*2), v = new DataView(b), s = (o,t) => { for(let i=0;i<t.length;i++) v.setUint8(o+i, t.charCodeAt(i)) };
+  s(0,'RIFF'); v.setUint32(4,36+pcm.length*2,true); s(8,'WAVEfmt '); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+  v.setUint32(24,16000,true); v.setUint32(28,32000,true); v.setUint16(32,2,true); v.setUint16(34,16,true); s(36,'data'); v.setUint32(40,pcm.length*2,true);
+  new Int16Array(b,44).set(pcm);
+  const u = new Uint8Array(b); let o = ''; for(let i=0;i<u.length;i+=32768) o += String.fromCharCode.apply(null, u.subarray(i,i+32768));
+  return btoa(o);
+}
+
+/* ---------- 마이크 + 말 구간 찾기 ---------- */
+const WORKLET = `class Cap extends AudioWorkletProcessor{constructor(){super();this.r=sampleRate/16000;this.t=0;this.b=new Int16Array(800);this.n=0;this.e=0}
+process(i){const x=i[0]&&i[0][0];if(!x)return true;while(this.t<x.length){const a=Math.floor(this.t),z=Math.max(a+1,Math.min(x.length,Math.floor(this.t+this.r)));let s=0;for(let k=a;k<z;k++)s+=x[k];
+const v=Math.tanh(s/(z-a));this.e+=v*v;this.b[this.n++]=v*32767;if(this.n===800){this.port.postMessage({p:this.b,l:Math.sqrt(this.e/800)},[this.b.buffer]);this.b=new Int16Array(800);this.n=0;this.e=0}this.t+=this.r}this.t-=x.length;return true}}registerProcessor('cap',Cap)`;
+const M = {ctx:null, stream:null, on:false, paused:false, wake:null};
+const V = {nf:.01, pre:[], seg:null, voiced:0, quiet:0, run:0, lo:1};   // 50ms 단위
+function vadReset(){ V.seg = null; V.pre = []; V.voiced = V.quiet = V.run = 0; V.lo = 1 }
+const SENS = {lo:[4,.014], mid:[2.6,.007], hi:[1.8,.0035]};
+function onFrame(p, l){
+  $('#lvl').style.width = Math.min(100, l*400) + '%';
+  if(!M.on || M.paused || ttsBusy) return;
+  const [k, min] = SENS[S.sens] || SENS.mid, thr = Math.min(.1, Math.max(min, V.nf*k)), loud = l > thr;
+  V.nf += (l - V.nf) * (l < V.nf ? .2 : V.seg ? .001 : .01);
+  if(!V.seg){
+    V.pre.push(p); if(V.pre.length > 10) V.pre.shift();      // 앞 0.5초 보관
+    V.run = loud ? V.run+1 : 0;
+    if(V.run >= 2){ V.seg = V.pre; V.pre = []; V.voiced = V.run; V.quiet = 0; V.lo = 1; if(!job) status('말 듣는 중','on') }
+    return;
+  }
+  V.seg.push(p); V.lo = Math.min(V.lo, l);
+  if(loud){ V.voiced++; V.quiet = 0 } else V.quiet++;
+  if(V.quiet >= S.gap*20) flush();
+  else if(V.seg.length >= 400){ V.nf = Math.max(V.nf, V.lo); flush() }   // 20초 넘으면 끊고 주변 소음 기준을 올림
+}
+function flush(force){
+  const seg = V.seg, voiced = V.voiced; vadReset(); if(!job) statusBack();
+  if(!seg || (!force && voiced < 5)) return false;
+  const pcm = new Int16Array(seg.length*800); seg.forEach((s,i) => pcm.set(s, i*800));
+  handle({pcm}); return true;
+}
+async function start(){
+  if(!S.key){ openSet('먼저 Gemini API 키를 입력하세요.'); return }
+  if(!navigator.mediaDevices?.getUserMedia){ showErr('이 화면에서는 마이크를 쓸 수 없습니다. https 주소로 Safari나 Chrome에서 열어 주세요.'); return }
+  if(M.prac) resetCall();   // 연습 기록이 실제 통화에 섞이지 않게
+  $('#bStart').disabled = true;
+  try{
+    try{ if(navigator.audioSession) navigator.audioSession.type = 'play-and-record' }catch(_){}
+    const ctx = M.ctx = new (window.AudioContext || window.webkitAudioContext)(); ctx.resume();
+    M.stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:true}});
+    await ctx.resume();
+    const src = ctx.createMediaStreamSource(M.stream), hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), g = ctx.createGain(), mute = ctx.createGain();
+    hp.type = 'highpass'; hp.frequency.value = 180; lp.type = 'lowpass'; lp.frequency.value = 6000; g.gain.value = 2; mute.gain.value = 0;
+    src.connect(hp).connect(lp).connect(g);
+    const url = URL.createObjectURL(new Blob([WORKLET], {type:'text/javascript'}));
+    await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+    const node = M.node = new AudioWorkletNode(ctx, 'cap'); node.port.onmessage = e => onFrame(e.data.p, e.data.l);
+    g.connect(node).connect(mute).connect(ctx.destination);
+    M.stream.getAudioTracks()[0].onended = () => { if(M.on){ stop(); showErr('마이크가 끊겼습니다. 다시 ‘통화 듣기 시작’을 누르세요.') } };
+    vadReset(); V.nf = .01; M.on = true; M.paused = false;
+    $('#bar').classList.add('live'); document.body.classList.add('islive'); scrollTo(0,0); $('#bStart').textContent = '듣기 종료'; $('#bStart').classList.add('stop');
+    pauseUI(); wake();
+  }catch(e){
+    stop();
+    showErr(e.name === 'NotAllowedError' ? '마이크가 허용되지 않았습니다. 브라우저 주소창의 사이트 설정에서 마이크를 허용해 주세요.' : '마이크를 켜지 못했습니다: ' + e.message);
+  }finally{ $('#bStart').disabled = false }
+}
+function stop(){
+  M.on = M.paused = false; vadReset();
+  M.stream?.getTracks().forEach(t => { t.onended = null; t.stop() }); M.stream = null;
+  M.ctx?.close().catch(()=>{}); M.ctx = null;
+  M.wake?.release().catch(()=>{}); M.wake = null;
+  try{ if(navigator.audioSession) navigator.audioSession.type = 'auto' }catch(_){}
+  $('#bar').classList.remove('live'); document.body.classList.remove('islive'); $('#bStart').textContent = '통화 듣기 시작'; $('#bStart').classList.remove('stop'); $('#lvl').style.width = 0;
+  status('대기 중','',true);
+}
+function pauseUI(){
+  $('#bPause').textContent = M.paused ? '다 말했음 · 다시 듣기' : '내가 말하는 중'; $('#bPause').classList.toggle('on', M.paused);
+  status(M.paused ? '멈춤' : '듣는 중', M.paused ? 'pause' : 'on', true);
+}
+function togglePause(){ if(!M.on) return; M.paused = !M.paused; vadReset(); pauseUI() }
+function now(){ if(M.on && !M.paused && !flush(true) && !job) status('아직 들린 말 없음','pause'), setTimeout(() => { if(!job) statusBack() }, 1500) }
+async function wake(){ try{ if('wakeLock' in navigator && M.on) M.wake = await navigator.wakeLock.request('screen') }catch(_){} }
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && M.on){ M.ctx?.resume(); wake() } });
+document.addEventListener('pointerdown', () => { if(M.on && M.ctx && M.ctx.state !== 'running') M.ctx.resume() });
+$('#bStart').onclick = () => M.on ? stop() : start();
+$('#bPause').onclick = togglePause; $('#bNow').onclick = now;
+document.addEventListener('keydown', e => {
+  if(/INPUT|TEXTAREA|SELECT|BUTTON|SUMMARY/.test(document.activeElement.tagName) || $('#dlg').open || e.ctrlKey || e.metaKey || e.altKey) return;
+  if(e.code === 'Space'){ e.preventDefault(); togglePause() } else if(e.code === 'KeyT') now();
+});
+
+/* ---------- 직접 쓰기 · 연습 · 정리 ---------- */
+$('#fMy').onsubmit = async e => {
+  e.preventDefault(); const ko = $('#myKo').value.trim(); if(!ko) return;
+  $('#myOut').innerHTML = '<p class="hint">바꾸는 중…</p>';
+  try{
+    const t = await gemini(`일본 식당에 전화로 예약하는 손님의 한국어를 짧고 정중한 일본어(です・ます)로 바꾼다. ${PRON}\n한 줄만 출력: A|일본어|한글 발음|한국어 뜻|`, [{text:ko}]);
+    const a = parse(t, true).answers[0]; if(!a) throw new Error('바꾸지 못했습니다. 문장을 조금 바꿔 다시 해 보세요.');
+    $('#myOut').innerHTML = ansHTML(a,0); lastAns = [...lastAns, a].slice(-5);
+  }catch(x){ $('#myOut').innerHTML = `<div class="err" role="alert">${esc(x instanceof TypeError ? '인터넷에 연결되지 않았습니다.' : x.message)}</div>` }
+};
+const PRAC = ['お電話ありがとうございます。ご予約でしょうか。','何名様でいらっしゃいますか。','お日にちとお時間をお願いいたします。','申し訳ございません。そのお時間は満席でして、19時半からでしたらご用意できますが、いかがでしょうか。','禁煙のお席でよろしいでしょうか。','お料理はコースになさいますか、それとも当日お席でお選びになりますか。','お名前とお電話番号をお願いいたします。','キャンセルの場合は前日までにご連絡ください。当日ですとキャンセル料がかかりますが、よろしいでしょうか。','それではご予約を承りました。お待ちしております。'];
+let pi = 0;
+$('#bPrac').onclick = () => {
+  if(!S.key){ openSet('먼저 Gemini API 키를 입력하세요.'); return }
+  const t = PRAC[pi++ % PRAC.length]; $('#bPrac').textContent = `다음 질문 듣기 (${(pi-1)%PRAC.length+1}/${PRAC.length})`;
+  M.prac = true;
+  scrollTo({top:0,behavior:'smooth'}); speak(t); handle({text:t});
+};
+$('#bSum').onclick = async () => {
+  if(!hist.length){ $('#sum').innerHTML = '<p class="hint">정리할 통화 기록이 없습니다.</p>'; return }
+  $('#sum').innerHTML = '<p class="hint">정리하는 중…</p>';
+  try{
+    const t = await gemini(`일본 식당 예약 통화 기록을 한국어로 짧게 정리한다. 마크다운 없이 "항목: 내용" 줄로: 예약 여부, 일시, 인원, 좌석, 메뉴, 이름·연락처, 취소 규정·비용, 주의할 점. 기록에서 직원이 확인하지 않은 것은 "확인 안 됨"이라고 쓰고 추측하지 않는다.`,
+      [{text:`[원래 희망]\n${bookingText()}\n\n[통화 기록]\n${hist.map(h => `${h.who==='me'?'손님':'직원'}: ${h.ja} (${h.ko})`).join('\n')}`}]);
+    $('#sum').innerHTML = `<div class="done" style="white-space:pre-wrap;font-weight:500;margin-top:10px">${esc(t.trim())}</div><button class="btn g" id="bCopy">복사</button>`;
+    $('#bCopy').onclick = async () => { try{ await navigator.clipboard.writeText(t.trim()); $('#bCopy').textContent = '복사됨' }catch(_){ $('#bCopy').textContent = '복사 실패 · 길게 눌러 복사하세요' } };
+  }catch(x){ $('#sum').innerHTML = `<div class="err" role="alert">${esc(x.message)}</div>` }
+};
+$('#bClear').onclick = () => { if(hist.length && !confirm('통화 기록을 지우고 새로 시작할까요?')) return; resetCall() };
+function resetCall(){ M.prac = false; cancelJob(); statusBack(); hist = []; confirmed.clear(); result = ''; pi = 0; $('#sum').innerHTML = ''; renderAll(); showOpening() }
+
+/* ---------- 설정 창 ---------- */
+const REC = {'gemini-3.8-flash':'정확함 (권장)','gemini-3.6-flash':'균형','gemini-3.5-flash-lite':'가장 빠름'};
+function fillModels(list, sel){
+  const all = [...new Set([...Object.keys(REC), ...(list||[]), sel].filter(Boolean))];
+  $('#sModel').innerHTML = all.map(n => `<option value="${esc(n)}" ${n===sel?'selected':''}>${esc(n)}${REC[n]?' — '+REC[n]:''}</option>`).join('');
+}
+for(let h=0;h<24;h++) $('#sHour').add(new Option(timeT(h,0).ko, h));
+for(let m=0;m<60;m+=5) $('#sMin').add(new Option(m+'분', m));
+const radio = (n, v) => { if(v !== undefined) document.querySelectorAll(`[name=${n}]`).forEach(x => x.checked = x.value === v); return document.querySelector(`[name=${n}]:checked`)?.value };
+const menuVis = () => { $('#menuBox').hidden = radio('menu') !== 'pre' };
+$('#sMenuMode').onchange = menuVis;
+function openSet(msg){
+  $('#sDate').min = ymd(new Date()); $('#sDate').value = S.date; $('#sHour').value = S.hour; $('#sMin').value = S.min; $('#sAlt').value = S.alt;
+  $('#sTotal').value = S.total; $('#sMale').value = S.male; $('#sFemale').value = S.female; radio('smoke',S.smoke); radio('menu',S.menuMode); $('#sMenu').value = S.menu; menuVis();
+  $('#sName').value = S.name; $('#sKana').value = S.kana; $('#sTel').value = S.tel; $('#sReq').value = S.req;
+  let k = S.key; if(!k && (k = borrowedKey())) $('#keyHint').textContent = '이 브라우저에서 쓰던 내 다른 앱의 키를 불러왔습니다. 저장하면 사용됩니다.';
+  $('#sKey').value = k; fillModels(null, S.model); $('#sGap').value = S.gap; $('#sSens').value = S.sens;
+  $('#testOut').textContent = ''; $('#setErr').textContent = msg || '';
+  if(!$('#dlg').open) $('#dlg').showModal();
+  if(msg) $('#sKey').scrollIntoView({block:'center'});
+}
+$('#bSet').onclick = () => openSet();
+$('#bCancel').onclick = () => $('#dlg').close();
+// 남/녀를 바꾸면 총원을 맞춤
+for(const id of ['#sMale','#sFemale']) $(id).oninput = () => { const t = (+$('#sMale').value||0) + (+$('#sFemale').value||0); if(t) $('#sTotal').value = t };
+$('#sName').oninput = () => { $('#sKana').value = '' };
+$('#bTest').onclick = async () => {
+  const old = [S.key, S.model]; S.key = $('#sKey').value.trim(); S.model = $('#sModel').value;
+  $('#testOut').textContent = '확인 중…';
+  const t0 = performance.now();
+  try{
+    if(!S.key) throw new Error('API 키를 입력하세요.');
+    const r = await request(S.model, '한 단어로만 답한다.', [{text:'はい를 한글 발음으로'}]);
+    if(!r.ok) throw new Error(await errText(r));
+    await r.json(); $('#testOut').textContent = `정상 · 응답 ${((performance.now()-t0)/1000).toFixed(1)}초`;
+    const l = await fetch(`${API}/models?pageSize=200`, {headers:{'x-goog-api-key':S.key}});
+    if(l.ok){ const d = await l.json(); fillModels((d.models||[]).filter(m => (m.supportedGenerationMethods||[]).includes('generateContent')).map(m => m.name.replace('models/','')).filter(n => /^gemini-.*flash/.test(n) && !/tts|image|live|audio|embed|transcribe|robotics|computer/i.test(n)), S.model) }
+  }catch(e){ $('#testOut').textContent = e instanceof TypeError ? '인터넷에 연결되지 않았습니다.' : e.message }
+  finally{ [S.key, S.model] = old }
+};
+$('#bSave').onclick = async () => {
+  const n = (id, lo, hi) => Math.min(hi, Math.max(lo, Math.round(+$(id).value || 0)));
+  const total = n('#sTotal',0,60), male = n('#sMale',0,60), female = n('#sFemale',0,60), err = m => { $('#setErr').textContent = m };
+  err('');
+  if(!$('#sDate').value) return err('방문 예정일을 고르세요.');
+  if(!total) return err('총 인원을 입력하세요.');
+  if((male || female) && male + female !== total) return err(`남자 ${male}명 + 여자 ${female}명이 총 인원 ${total}명과 다릅니다.`);
+  if(radio('menu') === 'pre' && !$('#sMenu').value.trim()) return err('미리 주문할 메뉴를 적거나 ‘방문 후 결정’을 고르세요.');
+  Object.assign(S, {date:$('#sDate').value, hour:+$('#sHour').value, min:+$('#sMin').value, alt:$('#sAlt').value.trim(), total, male, female,
+    smoke:radio('smoke'), menuMode:radio('menu'), menu:$('#sMenu').value.trim(), name:$('#sName').value.trim(), kana:$('#sKana').value.trim(), tel:$('#sTel').value.trim(), req:$('#sReq').value.trim(),
+    key:$('#sKey').value.trim(), model:$('#sModel').value, gap:+$('#sGap').value, sens:$('#sSens').value});
+  const sig = JSON.stringify([S.name, S.kana, S.menuMode === 'pre' ? S.menu : '', S.req]);
+  if(S.pre?.sig !== sig) S.pre = null;
+  save();
+  // 이름·메뉴·요청을 미리 일본어로 바꿔 둠
+  if(!S.pre && S.key && (S.name || S.kana || S.req || S.menuMode === 'pre')){
+    $('#bSave').disabled = true; $('#bSave').textContent = '일본어 준비 중…';
+    try{
+      const t = await gemini(`일본 식당 예약 전화에서 쓸 문장을 준비한다. ${PRON}\n입력에 있는 항목만 아래 형식의 줄로 출력한다.
+NAME|이름의 가타카나 (성과 이름 사이 ・, 한국어 발음 기준. 가타카나가 주어졌으면 그대로)|그 가타카나를 읽는 한글 발음
+MENU|"料理は…をお願いしたいです" 꼴의 한 문장|한글 발음|한국어 뜻
+REQ|요청 사항을 전하는 정중한 일본어 1~2문장 (식당에 전할 필요가 없는 내용은 뺌)|한글 발음|한국어 뜻`,
+        [{text:[S.name||S.kana ? `이름: ${S.name} ${S.kana}` : '', S.menuMode==='pre' ? `메뉴: ${S.menu}` : '', S.req ? `요청: ${S.req}` : ''].filter(Boolean).join('\n')}]);
+      const pre = {};
+      for(const l of t.split('\n')){ const p = l.trim().split('|').map(x => x.trim());
+        if(p[0] === 'NAME' && p[1]){ if(!S.kana) S.kana = p[1]; pre.namePron = p[2] }
+        if(p[0] === 'MENU' && p[2]) pre.menu = {ja:p[1], pron:p[2], ko:p[3]||S.menu};
+        if(p[0] === 'REQ' && p[2]) pre.req = {ja:p[1], pron:p[2], ko:p[3]||S.req}; }
+      pre.sig = JSON.stringify([S.name, S.kana, S.menuMode === 'pre' ? S.menu : '', S.req]); S.pre = pre; save();
+    }catch(e){
+      err((e instanceof TypeError ? '인터넷에 연결되지 않았습니다.' : e.message) + '\n설정은 저장했지만 이름·메뉴·요청의 일본어 문장은 만들지 못했습니다.'); chips(); renderQuick(); return;
+    }finally{ $('#bSave').disabled = false; $('#bSave').textContent = '저장' }
+  }
+  $('#dlg').close(); renderAll(); if(!hist.length) showOpening();
+};
+
+renderAll(); showOpening();
+if(!S.key) openSet();
+</script>
+</body>
+</html>
