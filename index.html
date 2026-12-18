@@ -118,7 +118,7 @@ footer{text-align:center;color:var(--sub);font-size:14px}
     <summary>하고 싶은 말 직접 쓰기</summary>
     <form class="row" id="fMy" style="margin-top:8px;flex-wrap:nowrap">
       <input id="myKo" aria-label="한국어로 하고 싶은 말" placeholder="예: 창가 자리로 될까요?">
-      <button class="btn" style="white-space:nowrap">일본어로</button>
+      <button class="btn" style="white-space:nowrap;flex:none">일본어로</button>
     </form>
     <div id="myOut"></div>
   </details>
@@ -201,7 +201,7 @@ footer{text-align:center;color:var(--sub);font-size:14px}
     <div><label class="f" for="sSens">마이크 감도</label><select id="sSens"><option value="lo">둔감 (시끄러운 곳)</option><option value="mid">보통</option><option value="hi">예민 (소리 작을 때)</option></select></div>
   </div>
   <label class="f" for="sVoice">‘소리 내기’ 목소리</label>
-  <div class="row" style="flex-wrap:nowrap"><select id="sVoice"><option value="Charon">Gemini 남성 (권장)</option><option value="Kore">Gemini 여성</option><option value="device">전화기 기본 음성</option></select><button class="btn g" id="bVoice" type="button" style="white-space:nowrap">소리 확인</button></div>
+  <div class="row" style="flex-wrap:nowrap"><select id="sVoice"><option value="Charon">Gemini 남성 (권장)</option><option value="Kore">Gemini 여성</option><option value="device">전화기 기본 음성</option></select><button class="btn g" id="bVoice" type="button" style="white-space:nowrap;flex:none">소리 확인</button></div>
   <div class="hint" id="voiceOut" role="status"></div>
   <div id="setErr" class="err" role="alert"></div>
   <div class="foot"><button class="btn g" id="bCancel" type="button">닫기</button><button class="btn" id="bSave" type="button">저장</button></div>
