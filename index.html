@@ -200,6 +200,9 @@ footer{text-align:center;color:var(--sub);font-size:14px}
     <div><label class="f" for="sGap">말 끝 판단</label><select id="sGap"><option value="0.7">빠르게 0.7초</option><option value="1">보통 1초</option><option value="1.5">느긋하게 1.5초</option></select></div>
     <div><label class="f" for="sSens">마이크 감도</label><select id="sSens"><option value="lo">둔감 (시끄러운 곳)</option><option value="mid">보통</option><option value="hi">예민 (소리 작을 때)</option></select></div>
   </div>
+  <label class="f" for="sVoice">‘소리 내기’ 목소리</label>
+  <div class="row" style="flex-wrap:nowrap"><select id="sVoice"><option value="Charon">Gemini 남성 (권장)</option><option value="Kore">Gemini 여성</option><option value="device">전화기 기본 음성</option></select><button class="btn g" id="bVoice" type="button" style="white-space:nowrap">소리 확인</button></div>
+  <div class="hint" id="voiceOut" role="status"></div>
   <div id="setErr" class="err" role="alert"></div>
   <div class="foot"><button class="btn g" id="bCancel" type="button">닫기</button><button class="btn" id="bSave" type="button">저장</button></div>
 </div></dialog>
@@ -217,7 +220,7 @@ const ls = {
 /* ---------- 설정 ---------- */
 function ymd(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}` }
 const tomorrow = () => { const d = new Date(); d.setDate(d.getDate()+1); return ymd(d) };
-const DEF = { key:'', model:'gemini-3.8-flash', gap:1, sens:'mid', date:'', hour:18, min:0, alt:'', total:6, male:3, female:3,
+const DEF = { key:'', model:'gemini-3.8-flash', gap:1, sens:'mid', voice:'Charon', date:'', hour:18, min:0, alt:'', total:6, male:3, female:3,
   smoke:'no', menuMode:'later', menu:'', name:'', kana:'', tel:'', req:'', pre:null };
 let S = {...DEF};
 try{ S = {...DEF, ...JSON.parse(ls.get('rc_settings') || '{}')} }catch(_){}
@@ -357,19 +360,99 @@ const statusBack = () => status(...stBase);
 function showErr(m){ $('#cur').querySelectorAll('.err').forEach(x=>x.remove()); $('#cur').insertAdjacentHTML('afterbegin', `<div class="err" role="alert">${esc(m)}</div>`) }
 
 /* ---------- 일본어 소리 내기 ---------- */
-let voice = null, ttsBusy = false, ttsTimer = 0;
+// 기본은 Gemini 음성을 Web Audio로 재생. 아이폰 Safari의 기기 음성은 무음 모드·마이크 사용 중에 소리가 안 나는 일이 있어 예비로만 씀
+let ttsBusy = false, talkJob = null, outCtx = null, voice = null, keepU = null;
+const ttsCache = new Map();
+const session = t => { try{ if(navigator.audioSession) navigator.audioSession.type = t }catch(_){} };
 const pickVoice = () => { const v = speechSynthesis.getVoices().filter(v => /^ja/i.test(v.lang)); voice = v.find(x => /Kyoko|O-ren|Google|Nanami/i.test(x.name)) || v[0] || null };
 if('speechSynthesis' in window){ pickVoice(); speechSynthesis.onvoiceschanged = pickVoice }
-function speak(text, after){
-  const fin = () => { if(!ttsBusy) return; ttsBusy = false; clearTimeout(ttsTimer); vadReset(); after && after() };
-  if(!('speechSynthesis' in window)){ after && after(); return }
-  speechSynthesis.cancel(); ttsBusy = true; vadReset();
-  const u = new SpeechSynthesisUtterance(text); u.lang = 'ja-JP'; u.rate = .92; if(voice) u.voice = voice;
-  u.onend = u.onerror = () => setTimeout(fin, 250);
-  clearTimeout(ttsTimer); ttsTimer = setTimeout(fin, 3000 + text.length*350);
-  speechSynthesis.speak(u);
+function pcmOf(b64){    // WAV면 머리글을 떼고 16bit PCM만
+  const s = atob(b64), u = new Uint8Array(s.length); for(let i=0;i<s.length;i++) u[i] = s.charCodeAt(i);
+  let o = 0;
+  if(s.startsWith('RIFF')){ const k = s.indexOf('data', 12); o = k < 0 ? 44 : k + 8 }
+  return u.subarray(o);
 }
-document.addEventListener('click', e => { const b = e.target.closest('.spk'); if(b) speak(b.dataset.ja) });
+function player(){      // 받는 대로 이어서 재생
+  const gain = outCtx.createGain(), comp = outCtx.createDynamicsCompressor(), srcs = [];
+  gain.gain.value = 1.8; gain.connect(comp).connect(outCtx.destination);
+  let next = 0, left = new Uint8Array(0);
+  return {
+    push(u){
+      const m = new Uint8Array(left.length + u.length); m.set(left); m.set(u, left.length);
+      const n = m.length >> 1; left = m.slice(n*2); if(!n) return;
+      const v = new DataView(m.buffer), b = outCtx.createBuffer(1, n, 24000), c = b.getChannelData(0);
+      for(let i=0;i<n;i++) c[i] = v.getInt16(i*2, true) / 32768;
+      const s = outCtx.createBufferSource(); s.buffer = b; s.connect(gain);
+      next = Math.max(next, outCtx.currentTime + .08); s.start(next); next += b.duration; srcs.push(s);
+    },
+    rest: () => Math.max(0, next - outCtx.currentTime),
+    stop(){ srcs.forEach(s => { try{ s.stop() }catch(_){} }); gain.disconnect() }
+  };
+}
+async function geminiVoice(text, j){
+  const pl = j.pl = player(), key = S.voice + '|' + text;
+  if(ttsCache.has(key)){ j.onplay(); pl.push(ttsCache.get(key)) }
+  else{
+    let got = 0; const chunks = [], t = setTimeout(() => { if(!got) j.ctl.abort() }, 9000);
+    try{
+      const res = await fetch(`${API}/models/gemini-3.8-flash-lite-tts:streamGenerateContent?alt=sse`, {method:'POST', signal:j.ctl.signal,
+        headers:{'Content-Type':'application/json','x-goog-api-key':S.key},
+        body:JSON.stringify({contents:[{role:'user',parts:[{text}]}], generationConfig:{responseModalities:['AUDIO'], speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:S.voice}}}}})});
+      if(!res.ok) throw new Error(await errText(res));
+      const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '';
+      const eat = l => { if(!l.startsWith('data:')) return; let d; try{ d = JSON.parse(l.slice(5)) }catch(_){ return }
+        for(const p of d.candidates?.[0]?.content?.parts || []) if(p.inlineData?.data){ const u = pcmOf(p.inlineData.data); if(!got) j.onplay(); got += u.length; chunks.push(u); pl.push(u) } };
+      for(;;){
+        const {done, value} = await rd.read(); if(value) buf += dec.decode(value, {stream:true});
+        let i; while((i = buf.indexOf('\n')) >= 0){ eat(buf.slice(0,i).trim()); buf = buf.slice(i+1) }
+        if(done){ eat(buf.trim()); break }
+      }
+    }catch(e){ if(!got) throw e }   // 이미 나오던 소리는 끝까지 재생
+    finally{ clearTimeout(t) }
+    if(!got) throw new Error('음성을 받지 못했습니다.');
+    const all = new Uint8Array(got); let o = 0; for(const u of chunks){ all.set(u, o); o += u.length }
+    ttsCache.set(key, all); if(ttsCache.size > 40) ttsCache.delete(ttsCache.keys().next().value);
+  }
+  while(talkJob === j && pl.rest() > 0) await sleep(Math.min(200, pl.rest()*1000 + 20));
+}
+function deviceVoice(text, j){
+  return new Promise((ok, no) => {
+    if(!('speechSynthesis' in window)) return no(new Error('이 브라우저는 음성 재생을 지원하지 않습니다.'));
+    const u = keepU = new SpeechSynthesisUtterance(text); u.lang = 'ja-JP'; u.rate = .92; if(voice) u.voice = voice;
+    let on = false;
+    u.onstart = () => { on = true; j.onplay() }; u.onend = ok; u.onerror = () => no(new Error('전화기 음성을 재생하지 못했습니다.'));
+    j.stopDevice = () => { speechSynthesis.cancel(); ok() };
+    // Safari는 cancel 직후의 speak를 무시하므로, 재생 중일 때만 멈추고 잠시 뒤 시작
+    const go = () => { speechSynthesis.resume(); speechSynthesis.speak(u) };
+    if(speechSynthesis.speaking || speechSynthesis.pending){ speechSynthesis.cancel(); setTimeout(go, 300) } else go();
+    setTimeout(() => { if(!on) no(new Error('전화기 음성이 시작되지 않았습니다.')) }, 3000);
+    setTimeout(ok, 4000 + text.length*350);
+  });
+}
+function stopTalk(){ const j = talkJob; if(!j) return; talkJob = null; j.ctl.abort(); j.pl?.stop(); j.stopDevice?.(); j.end() }
+async function speak(text, btn){
+  const again = talkJob && talkJob.btn === btn; stopTalk(); if(again && btn) return;   // 다시 누르면 멈춤
+  const label = t => { if(btn) btn.textContent = t };
+  const j = talkJob = {btn, ctl:new AbortController(), onplay:() => label('■ 멈춤'), end:() => { label('소리 내기'); ttsBusy = false; vadReset(); if(M.on) M.ctx?.resume(); else session('auto') }};
+  ttsBusy = true; vadReset(); label('준비 중…');
+  if(!M.on) session('playback');          // 무음 모드에서도 소리가 나게
+  btn?.closest('.ans')?.querySelector('.err')?.remove();
+  try{
+    if(S.voice === 'device' || !S.key) await deviceVoice(text, j);
+    else{
+      // 누른 순간에 재생 장치를 열어야 Safari가 소리를 허용함
+      if(!outCtx || outCtx.state === 'closed') outCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const r = outCtx.resume();
+      try{ await Promise.race([r, sleep(1500)]); await geminiVoice(text, j) }
+      catch(e){ if(talkJob !== j) return; j.pl?.stop(); try{ await deviceVoice(text, j) }catch(_){ throw e.name === 'AbortError' ? new Error('음성 응답이 너무 늦습니다.') : e } }
+    }
+    if(talkJob === j) await sleep(250);
+  }catch(e){
+    if(talkJob === j){ const m = `소리를 내지 못했습니다. ${e instanceof TypeError ? '인터넷 연결을 확인하세요.' : e.message}`;
+      const a = btn?.closest('.ans'); a ? a.insertAdjacentHTML('beforeend', `<div class="err" role="alert">${esc(m)}</div>`) : showErr(m) }
+  }finally{ if(talkJob === j){ talkJob = null; j.end() } }
+}
+document.addEventListener('click', e => { const b = e.target.closest('.spk'); if(b) speak(b.dataset.ja, b) });
 
 /* ---------- Gemini ---------- */
 function bookingText(){
@@ -656,7 +739,7 @@ function openSet(msg){
   $('#sTotal').value = S.total; $('#sMale').value = S.male; $('#sFemale').value = S.female; radio('smoke',S.smoke); radio('menu',S.menuMode); $('#sMenu').value = S.menu; menuVis();
   $('#sName').value = S.name; $('#sKana').value = S.kana; $('#sTel').value = S.tel; $('#sReq').value = S.req;
   let k = S.key; if(!k && (k = borrowedKey())) $('#keyHint').textContent = '이 브라우저에서 쓰던 내 다른 앱의 키를 불러왔습니다. 저장하면 사용됩니다.';
-  $('#sKey').value = k; fillModels(null, S.model); $('#sGap').value = S.gap; $('#sSens').value = S.sens;
+  $('#sKey').value = k; fillModels(null, S.model); $('#sGap').value = S.gap; $('#sSens').value = S.sens; $('#sVoice').value = S.voice; $('#voiceOut').textContent = '';
   $('#testOut').textContent = ''; $('#setErr').textContent = msg || '';
   if(!$('#dlg').open) $('#dlg').showModal();
   if(msg) $('#sKey').scrollIntoView({block:'center'});
@@ -680,6 +763,12 @@ $('#bTest').onclick = async () => {
   }catch(e){ $('#testOut').textContent = e instanceof TypeError ? '인터넷에 연결되지 않았습니다.' : e.message }
   finally{ [S.key, S.model] = old }
 };
+$('#bVoice').onclick = async () => {
+  const old = [S.key, S.voice], b = $('#bVoice'), out = $('#voiceOut'); S.key = $('#sKey').value.trim(); S.voice = $('#sVoice').value;
+  b.disabled = true; out.textContent = '준비 중…'; document.querySelectorAll('#cur .err').forEach(x => x.remove());
+  try{ await speak('もしもし、予約をお願いします。'); const e = $('#cur .err'); out.textContent = e ? e.textContent : '재생했습니다. 들리지 않으면 전화기 옆 버튼으로 음량을 올리고 블루투스 연결을 확인하세요.' }
+  finally{ [S.key, S.voice] = old; b.disabled = false }
+};
 $('#bSave').onclick = async () => {
   const n = (id, lo, hi) => Math.min(hi, Math.max(lo, Math.round(+$(id).value || 0)));
   const total = n('#sTotal',0,60), male = n('#sMale',0,60), female = n('#sFemale',0,60), err = m => { $('#setErr').textContent = m };
@@ -690,7 +779,7 @@ $('#bSave').onclick = async () => {
   if(radio('menu') === 'pre' && !$('#sMenu').value.trim()) return err('미리 주문할 메뉴를 적거나 ‘방문 후 결정’을 고르세요.');
   Object.assign(S, {date:$('#sDate').value, hour:+$('#sHour').value, min:+$('#sMin').value, alt:$('#sAlt').value.trim(), total, male, female,
     smoke:radio('smoke'), menuMode:radio('menu'), menu:$('#sMenu').value.trim(), name:$('#sName').value.trim(), kana:$('#sKana').value.trim(), tel:$('#sTel').value.trim(), req:$('#sReq').value.trim(),
-    key:$('#sKey').value.trim(), model:$('#sModel').value, gap:+$('#sGap').value, sens:$('#sSens').value});
+    key:$('#sKey').value.trim(), model:$('#sModel').value, gap:+$('#sGap').value, sens:$('#sSens').value, voice:$('#sVoice').value});
   const sig = JSON.stringify([S.name, S.kana, S.menuMode === 'pre' ? S.menu : '', S.req]);
   if(S.pre?.sig !== sig) S.pre = null;
   save();
